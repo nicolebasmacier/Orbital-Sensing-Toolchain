@@ -36,32 +36,35 @@ end
 
 %% Constants
 Re = EarthConstants.EARTH_RADIUS; %(km)
-Rx = Re; Ry = Re; Rz = Re*(1-EarthConstants.EARTH_FLATTENING); %for ellipsoidal earth
-
+% TODO:  UPDATE FOR ELLIPSOIDAL EARTH
+% Rx = Re; Ry = Re; Rz = Re*(1-EarthConstants.EARTH_FLATTENING); 
 %% Get unit vectors of rays at the ONA and compute the rEF positions of 
 % points intersecting with Earth at the border of the ONA cone
 
 angle_range = linspace(0,2*pi,nPts);
 xrange = sin(ONA) *cos(angle_range);
 yrange = sin(ONA) *sin(angle_range);
-uvec_borders = unit([xrange; yrange; -cos(ONA)*ones(1,nPts)],1);
+% angular space
+borders_ang = unit([xrange; yrange; -cos(ONA)*ones(1,nPts)],1);
 
 % global nadir pointing
-uvec_zECEF = [0 0 -1]';
+pzECEF = [0 0 -1]';
 % sv track unit vector (pointing), sv nadir pointing
-uvec_nadir = unit(-sv_rEF(1:3));
+unadir_ecef = norm(-sv_rEF(1:3));
 
-ang = angle_between_uvec(uvec_nadir, uvec_zECEF);
-rotaxis = cross(uvec_nadir, uvec_zECEF);
-uvec_ECEF_borders = axangxform(uvec_borders,rotaxis,ang);
-rEF_ONA = LineEllipsoidIntersection(sv_rEF(1:3),uvec_ECEF_borders,Rx,Ry,Rz); %[km]
+% angle betweent vectors
+ang = calc_ang(unadir_ecef, pzECEF);
+rotaxis = cross(unadir_ecef, pzECEF);
+% get unit vectors in ECEF for spherical intersection
+borders_ecef = axangxform(borders_ang,rotaxis,ang);
 
-LLA_ONA = ecef2lla(rEF_ONA*1e3); % this is [0 to 2*pi] so adjust
+% [hit, t, q] = sphere_ray_intersect(p, d, s_center, s_radius)
+e_cent = [0;0;0];
+rEF_ONA = sphere_ray_intersect(sv_rEF(1:3),borders_ecef,e_cent,Re); %[km]
+
+% convert ECEF intersection points rEF_ONA to lla for ONA vector
 lat = LLA_ONA(1,:); 
 lon = LLA_ONA(2,:);
 lon = wrapToPi(unwrap(lon));
 
-if nargout==0
- % Plot results
-end
 end
